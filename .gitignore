@@ -39,3 +39,22 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/src/generated/prisma
+
+# Local AI coding tools and generated skills
+/.agents/
+/.claude/
+/.windsurf/
+
+# Local debug and lint output
+/debug-files.txt
+/lint-files-output.txt
+/lint-remaining-output.txt
+
+# Generated Prisma skills lock
+/skills-lock.json
+
+# Local Postman workspace settings
+/.postman/
+/postman/globals/

@@ -1,0 +1,267 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Karat {
+  KARAT_18
+  KARAT_21
+  KARAT_22
+  KARAT_24
+}
+
+enum AdjustmentType {
+  FIXED
+  PERCENTAGE
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AnnouncementStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum AnnouncementPriority {
+  NORMAL
+  IMPORTANT
+  URGENT
+}
+
+enum AnnouncementCategory {
+  GENERAL
+  RATES
+  REGULATIONS
+  EVENTS
+}
+
+// Registered gold shops
+model Store {
+  id         String  @id @default(cuid())
+  name       String
+  ownerName  String
+  email      String  @unique
+  phone      String  @unique
+  websiteUrl String? @unique
+  isActive   Boolean @default(true)
+
+  pricingConfigs StorePricingConfig[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+}
+
+// Each publication represents one central union rate update
+model RatePublication {
+  id          String            @id @default(cuid())
+  status      PublicationStatus @default(DRAFT)
+  publishedAt DateTime?
+  note        String?
+
+  rates UnionGoldRate[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+}
+
+// Gold rates for each karat in a publication
+model UnionGoldRate {
+  id           String  @id @default(cuid())
+  karat        Karat
+  pricePerGram Decimal @db.Decimal(18, 4)
+  currency     String  @default("AFN")
+
+  publicationId String
+  publication   RatePublication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([publicationId, karat])
+  @@index([karat])
+}
+
+// Individual pricing rules for each store and karat
+model StorePricingConfig {
+  id             String         @id @default(cuid())
+  karat          Karat
+  adjustmentType AdjustmentType @default(FIXED)
+
+  buyAdjustment  Decimal @default(0) @db.Decimal(18, 4)
+  sellAdjustment Decimal @default(0) @db.Decimal(18, 4)
+
+  isEnabled Boolean @default(true)
+
+  storeId String
+  store   Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([storeId, karat])
+  @@index([storeId])
+}
+
+// System users
+model User {
+  id            String  @id @default(cuid())
+  name          String
+  email         String  @unique
+  emailVerified Boolean @default(false)
+  image         String?
+
+  passwordHash String?
+
+  isActive   Boolean   @default(true)
+  role       String    @default("user")
+  banned     Boolean   @default(false)
+  banReason  String?
+  banExpires DateTime?
+
+  roles    UserRole[]
+  sessions Session[]
+  accounts Account[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  announcements Announcement[]
+
+  @@index([isActive])
+}
+
+// System roles
+model Role {
+  id          String  @id @default(cuid())
+  name        String
+  key         String  @unique
+  description String?
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// System permissions
+model Permission {
+  id          String  @id @default(cuid())
+  name        String
+  key         String  @unique
+  description String?
+
+  roles RolePermission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// User ↔ Role
+model UserRole {
+  id String @id @default(cuid())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+}
+
+// Role ↔ Permission
+model RolePermission {
+  id String @id @default(cuid())
+
+  roleId String
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model Session {
+  id             String   @id @default(cuid())
+  expiresAt      DateTime
+  token          String   @unique
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  ipAddress      String?
+  userAgent      String?
+  impersonatedBy String?
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id         String @id @default(cuid())
+  accountId  String
+  providerId String
+  userId     String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model Announcement {
+  id      String @id @default(cuid())
+  title   String
+  content String @db.Text
+
+  category AnnouncementCategory @default(GENERAL)
+  priority AnnouncementPriority @default(NORMAL)
+  status   AnnouncementStatus   @default(DRAFT)
+
+  publishedAt DateTime?
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([category])
+  @@index([priority])
+  @@index([authorId])
+}
