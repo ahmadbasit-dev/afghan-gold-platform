@@ -235,7 +235,9 @@ io.on("connection", (socket) => {
   });
 });
 
-const PORT = Number(process.env.REALTIME_PORT ?? 4001);
+const PORT = Number(
+  process.env.PORT ?? process.env.REALTIME_PORT ?? 4001
+);
 
 httpServer.listen(PORT, () => {
   console.log(`Realtime server running on port ${PORT}`);
