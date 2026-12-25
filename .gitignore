@@ -58,3 +58,4 @@ next-env.d.ts
 # Local Postman workspace settings
 /.postman/
 /postman/globals/
+.neon
